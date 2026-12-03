@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import ro.mycode.onlineschool.courses.dto.CourseRequest;
 import ro.mycode.onlineschool.courses.model.Course;
+import ro.mycode.onlineschool.teachers.TeacherFixtures;
 
 public final class CourseFixtures {
 
@@ -11,7 +12,7 @@ public final class CourseFixtures {
     }
 
     public static CourseRequest javaBasicsRequest() {
-        return new CourseRequest("Java Basics", "Intro to Java", new BigDecimal("199.00"), 20);
+        return new CourseRequest("Java Basics", "Intro to Java", new BigDecimal("199.00"), 20, 1L);
     }
 
     public static Course javaBasicsCourse() {
@@ -22,6 +23,7 @@ public final class CourseFixtures {
                 .price(new BigDecimal("199.00"))
                 .capacity(20)
                 .createdAt(Instant.parse("2026-01-01T10:00:00Z"))
+                .teacher(TeacherFixtures.ana())
                 .build();
     }
 
@@ -33,6 +35,7 @@ public final class CourseFixtures {
                 .price(new BigDecimal("299.00"))
                 .capacity(10)
                 .createdAt(Instant.parse("2026-01-02T10:00:00Z"))
+                .teacher(TeacherFixtures.ana())
                 .build();
     }
 }

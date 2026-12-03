@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import ro.mycode.onlineschool.teachers.controller.TeacherController;
 import ro.mycode.onlineschool.teachers.dto.TeacherRequest;
 import ro.mycode.onlineschool.teachers.exceptions.TeacherAlreadyExistsException;
+import ro.mycode.onlineschool.teachers.exceptions.TeacherInUseException;
 import ro.mycode.onlineschool.teachers.exceptions.TeacherNotFoundException;
 import ro.mycode.onlineschool.teachers.service.TeacherCommandService;
 import ro.mycode.onlineschool.teachers.service.TeacherQueryService;
@@ -168,6 +169,17 @@ class TeacherControllerTest {
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
         verify(teacherCommandService).delete(1L);
+    }
+
+    @Test
+    void deleteReturns409WithDetailWhenTeacherHasCourses() throws Exception {
+        // Arrange
+        doThrow(new TeacherInUseException(1L)).when(teacherCommandService).delete(1L);
+
+        // Act + Assert
+        mockMvc.perform(delete("/api/teachers/1"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Teacher with id 1 still has courses"));
     }
 
     @Test

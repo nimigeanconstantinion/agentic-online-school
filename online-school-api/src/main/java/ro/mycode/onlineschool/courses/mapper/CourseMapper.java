@@ -3,23 +3,26 @@ package ro.mycode.onlineschool.courses.mapper;
 import ro.mycode.onlineschool.courses.dto.CourseRequest;
 import ro.mycode.onlineschool.courses.dto.CourseResponse;
 import ro.mycode.onlineschool.courses.model.Course;
+import ro.mycode.onlineschool.teachers.mapper.TeacherMapper;
+import ro.mycode.onlineschool.teachers.model.Teacher;
 
 public final class CourseMapper {
 
     private CourseMapper() {
     }
 
-    public static Course toEntity(CourseRequest request) {
+    public static Course toEntity(CourseRequest request, Teacher teacher) {
         Course course = new Course();
-        copyToEntity(request, course);
+        copyToEntity(request, teacher, course);
         return course;
     }
 
-    public static void copyToEntity(CourseRequest request, Course course) {
+    public static void copyToEntity(CourseRequest request, Teacher teacher, Course course) {
         course.setTitle(request.title());
         course.setDescription(request.description());
         course.setPrice(request.price());
         course.setCapacity(request.capacity());
+        course.setTeacher(teacher);
     }
 
     public static CourseResponse toResponse(Course course) {
@@ -30,6 +33,7 @@ public final class CourseMapper {
                 course.getPrice(),
                 course.getCapacity(),
                 course.getCapacity(),
-                course.getCreatedAt());
+                course.getCreatedAt(),
+                TeacherMapper.toResponse(course.getTeacher()));
     }
 }

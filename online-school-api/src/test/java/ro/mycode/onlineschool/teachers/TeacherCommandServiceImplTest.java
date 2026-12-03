@@ -13,9 +13,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import ro.mycode.onlineschool.courses.repository.CourseRepository;
 import ro.mycode.onlineschool.teachers.dto.TeacherRequest;
 import ro.mycode.onlineschool.teachers.dto.TeacherResponse;
 import ro.mycode.onlineschool.teachers.exceptions.TeacherAlreadyExistsException;
+import ro.mycode.onlineschool.teachers.exceptions.TeacherInUseException;
 import ro.mycode.onlineschool.teachers.exceptions.TeacherNotFoundException;
 import ro.mycode.onlineschool.teachers.model.Teacher;
 import ro.mycode.onlineschool.teachers.repository.TeacherRepository;
@@ -26,6 +28,9 @@ class TeacherCommandServiceImplTest {
 
     @Mock
     private TeacherRepository teacherRepository;
+
+    @Mock
+    private CourseRepository courseRepository;
 
     @InjectMocks
     private TeacherCommandServiceImpl teacherCommandService;
@@ -105,12 +110,26 @@ class TeacherCommandServiceImplTest {
         // Arrange
         Teacher existing = TeacherFixtures.ana();
         when(teacherRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(courseRepository.existsByTeacherId(1L)).thenReturn(false);
 
         // Act
         teacherCommandService.delete(1L);
 
         // Assert
         verify(teacherRepository).delete(existing);
+    }
+
+    @Test
+    void deleteThrowsWhenTeacherHasCourses() {
+        // Arrange
+        when(teacherRepository.findById(1L)).thenReturn(Optional.of(TeacherFixtures.ana()));
+        when(courseRepository.existsByTeacherId(1L)).thenReturn(true);
+
+        // Act + Assert
+        assertThatThrownBy(() -> teacherCommandService.delete(1L))
+                .isInstanceOf(TeacherInUseException.class)
+                .hasMessage("Teacher with id 1 still has courses");
+        verify(teacherRepository, never()).delete(any(Teacher.class));
     }
 
     @Test

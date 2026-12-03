@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import ro.mycode.onlineschool.TestcontainersConfiguration;
+import ro.mycode.onlineschool.courses.model.Course;
+import ro.mycode.onlineschool.courses.repository.CourseRepository;
 import ro.mycode.onlineschool.teachers.model.Teacher;
 import ro.mycode.onlineschool.teachers.repository.TeacherRepository;
 
@@ -37,8 +40,12 @@ class TeacherIT {
     @Autowired
     private TeacherRepository teacherRepository;
 
+    @Autowired
+    private CourseRepository courseRepository;
+
     @BeforeEach
     void cleanDatabase() {
+        courseRepository.deleteAll();
         teacherRepository.deleteAll();
     }
 
@@ -140,6 +147,24 @@ class TeacherIT {
         mockMvc.perform(put("/api/teachers/" + first.getId()).contentType(MediaType.APPLICATION_JSON).content(takenJson))
                 .andExpect(status().isConflict());
         assertThat(teacherRepository.findById(first.getId()).orElseThrow().getEmail()).isEqualTo("ana@school.test");
+    }
+
+    @Test
+    void deleteReturns409WhenTeacherHasCoursesAndKeepsTeacher() throws Exception {
+        // Arrange
+        Teacher teacher = saveTeacher("Ana Popescu", "ana@school.test");
+        courseRepository.save(Course.builder()
+                .title("Java Basics")
+                .price(new BigDecimal("199.00"))
+                .capacity(20)
+                .teacher(teacher)
+                .build());
+
+        // Act + Assert
+        mockMvc.perform(delete("/api/teachers/" + teacher.getId()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Teacher with id " + teacher.getId() + " still has courses"));
+        assertThat(teacherRepository.existsById(teacher.getId())).isTrue();
     }
 
     @Test

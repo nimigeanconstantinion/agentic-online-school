@@ -17,6 +17,10 @@ public final class CourseSpecifications {
     public static Specification<Course> titleContains(String search) {
         return (root, query, builder) -> search == null || search.isBlank()
                 ? null
-                : builder.like(builder.lower(root.get("title")), "%" + search.trim().toLowerCase() + "%");
+                : builder.like(builder.lower(root.get("title")), "%" + escapeLike(search.trim().toLowerCase()) + "%", '\\');
+    }
+
+    private static String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }

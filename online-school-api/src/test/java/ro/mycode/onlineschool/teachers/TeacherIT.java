@@ -59,14 +59,15 @@ class TeacherIT {
     @Test
     void createPersistsTeacherAndReturns201WithLocation() throws Exception {
         // Act
-        mockMvc.perform(post("/api/teachers").contentType(MediaType.APPLICATION_JSON).content(ANA_JSON))
+        String location = mockMvc.perform(post("/api/teachers").contentType(MediaType.APPLICATION_JSON).content(ANA_JSON))
                 .andExpect(status().isCreated())
-                .andExpect(header().exists("Location"))
-                .andExpect(jsonPath("$.fullName").value("Ana Popescu"));
+                .andExpect(jsonPath("$.fullName").value("Ana Popescu"))
+                .andReturn().getResponse().getHeader("Location");
 
         // Assert
         List<Teacher> saved = teacherRepository.findAll();
         assertThat(saved).hasSize(1);
+        assertThat(location).isEqualTo("/api/teachers/" + saved.get(0).getId());
         assertThat(saved.get(0).getFullName()).isEqualTo("Ana Popescu");
         assertThat(saved.get(0).getEmail()).isEqualTo("ana@school.test");
     }

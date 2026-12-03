@@ -85,6 +85,14 @@ class TeacherControllerTest {
     }
 
     @Test
+    void findByIdReturns400WithFieldErrorWhenIdIsNotNumeric() throws Exception {
+        // Act + Assert
+        mockMvc.perform(get("/api/teachers/abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.id").value("Invalid value 'abc'"));
+    }
+
+    @Test
     void createReturns201WithLocation() throws Exception {
         // Arrange
         when(teacherCommandService.create(any(TeacherRequest.class))).thenReturn(TeacherFixtures.anaResponse());

@@ -78,19 +78,20 @@ class CourseIT {
     @Test
     void createPersistsCourseAndReturns201WithLocation() throws Exception {
         // Act
-        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON).content(javaBasicsJson()))
+        String location = mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON).content(javaBasicsJson()))
                 .andExpect(status().isCreated())
-                .andExpect(header().exists("Location"))
                 .andExpect(jsonPath("$.title").value("Java Basics"))
                 .andExpect(jsonPath("$.capacity").value(20))
                 .andExpect(jsonPath("$.availableSeats").value(20))
                 .andExpect(jsonPath("$.createdAt").exists())
                 .andExpect(jsonPath("$.teacher.id").value(ana.getId()))
-                .andExpect(jsonPath("$.teacher.fullName").value("Ana Popescu"));
+                .andExpect(jsonPath("$.teacher.fullName").value("Ana Popescu"))
+                .andReturn().getResponse().getHeader("Location");
 
         // Assert
         List<Course> saved = courseRepository.findAll();
         assertThat(saved).hasSize(1);
+        assertThat(location).isEqualTo("/api/courses/" + saved.get(0).getId());
         assertThat(saved.get(0).getTitle()).isEqualTo("Java Basics");
         assertThat(saved.get(0).getDescription()).isEqualTo("Intro to Java");
         assertThat(saved.get(0).getPrice()).isEqualByComparingTo("199.00");
@@ -178,6 +179,40 @@ class CourseIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].title").value("Advanced JAVA"));
+    }
+
+    @Test
+    void searchTreatsLikeWildcardsAsLiteralText() throws Exception {
+        // Arrange
+        saveCourse("Java 100% practic", "199.00", 20);
+        saveCourse("Spring Boot", "299.00", 10);
+        saveCourse("snake_case in Python", "149.00", 30);
+
+        // Act + Assert
+        mockMvc.perform(get("/api/courses").param("search", "%"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].title").value("Java 100% practic"));
+        mockMvc.perform(get("/api/courses").param("search", "_"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].title").value("snake_case in Python"));
+    }
+
+    @Test
+    void searchReturns400WithFieldErrorForNonNumericSize() throws Exception {
+        // Act + Assert
+        mockMvc.perform(get("/api/courses").param("size", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.size").value("Invalid value 'abc'"));
+    }
+
+    @Test
+    void findByIdReturns400WithFieldErrorForNonNumericId() throws Exception {
+        // Act + Assert
+        mockMvc.perform(get("/api/courses/abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.id").value("Invalid value 'abc'"));
     }
 
     @Test

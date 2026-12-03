@@ -1,5 +1,6 @@
 package ro.mycode.onlineschool.courses;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -16,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
@@ -24,17 +26,20 @@ import org.springframework.test.web.servlet.MockMvc;
 import ro.mycode.onlineschool.courses.controller.CourseController;
 import ro.mycode.onlineschool.courses.dto.CourseRequest;
 import ro.mycode.onlineschool.courses.dto.CourseResponse;
+import ro.mycode.onlineschool.courses.dto.CourseSearchRequest;
 import ro.mycode.onlineschool.courses.exceptions.CourseAlreadyExistsException;
 import ro.mycode.onlineschool.courses.exceptions.CourseNotFoundException;
 import ro.mycode.onlineschool.courses.mapper.CourseMapper;
 import ro.mycode.onlineschool.courses.service.CourseCommandService;
 import ro.mycode.onlineschool.courses.service.CourseQueryService;
+import ro.mycode.onlineschool.system.PageResponse;
+import ro.mycode.onlineschool.teachers.exceptions.TeacherNotFoundException;
 
 @WebMvcTest(CourseController.class)
 class CourseControllerTest {
 
     private static final String VALID_JSON = """
-            {"title": "Java Basics", "description": "Intro to Java", "price": 199.00, "capacity": 20}
+            {"title": "Java Basics", "description": "Intro to Java", "price": 199.00, "capacity": 20, "teacherId": 1}
             """;
 
     @Autowired
@@ -51,16 +56,67 @@ class CourseControllerTest {
     }
 
     @Test
-    void findAllReturns200WithCourses() throws Exception {
+    void searchReturns200WithPageOfCourses() throws Exception {
         // Arrange
-        when(courseQueryService.findAll()).thenReturn(List.of(javaBasicsResponse()));
+        when(courseQueryService.search(any(CourseSearchRequest.class)))
+                .thenReturn(new PageResponse<>(List.of(javaBasicsResponse()), 0, 12, 1, 1));
 
         // Act + Assert
         mockMvc.perform(get("/api/courses"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].title").value("Java Basics"))
-                .andExpect(jsonPath("$[0].capacity").value(20))
-                .andExpect(jsonPath("$[0].availableSeats").value(20));
+                .andExpect(jsonPath("$.content[0].title").value("Java Basics"))
+                .andExpect(jsonPath("$.content[0].availableSeats").value(20))
+                .andExpect(jsonPath("$.content[0].teacher.fullName").value("Ana Popescu"))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.size").value(12));
+    }
+
+    @Test
+    void searchAppliesDefaultsAndPassesFilters() throws Exception {
+        // Arrange
+        when(courseQueryService.search(any(CourseSearchRequest.class)))
+                .thenReturn(new PageResponse<>(List.of(), 0, 12, 0, 0));
+
+        // Act
+        mockMvc.perform(get("/api/courses").param("teacherId", "3").param("search", "java"))
+                .andExpect(status().isOk());
+
+        // Assert
+        ArgumentCaptor<CourseSearchRequest> captor = ArgumentCaptor.forClass(CourseSearchRequest.class);
+        verify(courseQueryService).search(captor.capture());
+        assertThat(captor.getValue()).isEqualTo(new CourseSearchRequest(3L, "java", 0, 12, "title", "asc"));
+    }
+
+    @Test
+    void searchReturns400WhenSizeExceedsMaximum() throws Exception {
+        // Act + Assert
+        mockMvc.perform(get("/api/courses").param("size", "51"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.size").exists());
+    }
+
+    @Test
+    void searchReturns400WhenSortFieldIsNotAllowed() throws Exception {
+        // Act + Assert
+        mockMvc.perform(get("/api/courses").param("sort", "capacity"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.sort").exists());
+    }
+
+    @Test
+    void searchReturns400WhenDirectionIsNotAllowed() throws Exception {
+        // Act + Assert
+        mockMvc.perform(get("/api/courses").param("direction", "up"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.direction").exists());
+    }
+
+    @Test
+    void searchReturns400WhenPageIsNegative() throws Exception {
+        // Act + Assert
+        mockMvc.perform(get("/api/courses").param("page", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.page").exists());
     }
 
     @Test
@@ -99,6 +155,18 @@ class CourseControllerTest {
     }
 
     @Test
+    void createReturns404WithDetailWhenTeacherIsMissing() throws Exception {
+        // Arrange
+        when(courseCommandService.create(any(CourseRequest.class)))
+                .thenThrow(new TeacherNotFoundException(1L));
+
+        // Act + Assert
+        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON).content(VALID_JSON))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Teacher with id 1 not found"));
+    }
+
+    @Test
     void createReturns409WithDetailWhenTitleIsTaken() throws Exception {
         // Arrange
         when(courseCommandService.create(any(CourseRequest.class)))
@@ -123,7 +191,8 @@ class CourseControllerTest {
                 .andExpect(jsonPath("$.detail").value("Request validation failed"))
                 .andExpect(jsonPath("$.errors.title").exists())
                 .andExpect(jsonPath("$.errors.price").exists())
-                .andExpect(jsonPath("$.errors.capacity").exists());
+                .andExpect(jsonPath("$.errors.capacity").exists())
+                .andExpect(jsonPath("$.errors.teacherId").exists());
     }
 
     @Test

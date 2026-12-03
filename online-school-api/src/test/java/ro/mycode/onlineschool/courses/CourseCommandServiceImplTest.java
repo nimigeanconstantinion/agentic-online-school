@@ -21,12 +21,18 @@ import ro.mycode.onlineschool.courses.exceptions.CourseNotFoundException;
 import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
 import ro.mycode.onlineschool.courses.service.CourseCommandServiceImpl;
+import ro.mycode.onlineschool.teachers.TeacherFixtures;
+import ro.mycode.onlineschool.teachers.exceptions.TeacherNotFoundException;
+import ro.mycode.onlineschool.teachers.repository.TeacherRepository;
 
 @ExtendWith(MockitoExtension.class)
 class CourseCommandServiceImplTest {
 
     @Mock
     private CourseRepository courseRepository;
+
+    @Mock
+    private TeacherRepository teacherRepository;
 
     @InjectMocks
     private CourseCommandServiceImpl courseCommandService;
@@ -35,6 +41,7 @@ class CourseCommandServiceImplTest {
     void createSavesCourseAndReturnsResponse() {
         // Arrange
         when(courseRepository.existsByTitle("Java Basics")).thenReturn(false);
+        when(teacherRepository.findById(1L)).thenReturn(Optional.of(TeacherFixtures.ana()));
         when(courseRepository.save(any(Course.class))).thenReturn(CourseFixtures.javaBasicsCourse());
 
         // Act
@@ -44,6 +51,20 @@ class CourseCommandServiceImplTest {
         assertThat(response.id()).isEqualTo(1L);
         assertThat(response.title()).isEqualTo("Java Basics");
         assertThat(response.availableSeats()).isEqualTo(20);
+        assertThat(response.teacher().fullName()).isEqualTo("Ana Popescu");
+    }
+
+    @Test
+    void createThrowsWhenTeacherIsMissing() {
+        // Arrange
+        when(courseRepository.existsByTitle("Java Basics")).thenReturn(false);
+        when(teacherRepository.findById(1L)).thenReturn(Optional.empty());
+
+        // Act + Assert
+        assertThatThrownBy(() -> courseCommandService.create(CourseFixtures.javaBasicsRequest()))
+                .isInstanceOf(TeacherNotFoundException.class)
+                .hasMessage("Teacher with id 1 not found");
+        verify(courseRepository, never()).save(any(Course.class));
     }
 
     @Test
@@ -62,9 +83,10 @@ class CourseCommandServiceImplTest {
     void updateCopiesFieldsAndSaves() {
         // Arrange
         Course existing = CourseFixtures.javaBasicsCourse();
-        CourseRequest request = new CourseRequest("Java Advanced", "Deep dive", new BigDecimal("250.00"), 15);
+        CourseRequest request = new CourseRequest("Java Advanced", "Deep dive", new BigDecimal("250.00"), 15, 2L);
         when(courseRepository.findById(1L)).thenReturn(Optional.of(existing));
         when(courseRepository.existsByTitleAndIdNot("Java Advanced", 1L)).thenReturn(false);
+        when(teacherRepository.findById(2L)).thenReturn(Optional.of(TeacherFixtures.bogdan()));
         when(courseRepository.save(existing)).thenReturn(existing);
 
         // Act
@@ -75,6 +97,7 @@ class CourseCommandServiceImplTest {
         assertThat(response.description()).isEqualTo("Deep dive");
         assertThat(response.price()).isEqualByComparingTo("250.00");
         assertThat(response.capacity()).isEqualTo(15);
+        assertThat(response.teacher().id()).isEqualTo(2L);
         verify(courseRepository).save(existing);
     }
 

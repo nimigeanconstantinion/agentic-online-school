@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -30,6 +31,7 @@ import ro.mycode.onlineschool.teachers.service.TeacherCommandService;
 import ro.mycode.onlineschool.teachers.service.TeacherQueryService;
 
 @WebMvcTest(TeacherController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class TeacherControllerTest {
 
     private static final String VALID_JSON = """

@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import ro.mycode.onlineschool.TestcontainersConfiguration;
 import ro.mycode.onlineschool.courses.model.Course;
 import ro.mycode.onlineschool.courses.repository.CourseRepository;
+import ro.mycode.onlineschool.support.AuthSupport;
 import ro.mycode.onlineschool.teachers.model.Teacher;
 import ro.mycode.onlineschool.teachers.repository.TeacherRepository;
 
@@ -29,6 +30,8 @@ import ro.mycode.onlineschool.teachers.repository.TeacherRepository;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class CourseIT {
+
+    private final String adminBearer = AuthSupport.bearer(new AuthSupport().adminToken());
 
     @Autowired
     private MockMvc mockMvc;
@@ -78,7 +81,8 @@ class CourseIT {
     @Test
     void createPersistsCourseAndReturns201WithLocation() throws Exception {
         // Act
-        String location = mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON).content(javaBasicsJson()))
+        String location = mockMvc.perform(post("/api/courses").header("Authorization", adminBearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(javaBasicsJson()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.title").value("Java Basics"))
                 .andExpect(jsonPath("$.capacity").value(20))
@@ -107,7 +111,8 @@ class CourseIT {
                 """;
 
         // Act + Assert
-        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON).content(json))
+        mockMvc.perform(post("/api/courses").header("Authorization", adminBearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(json))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Teacher with id 999999 not found"));
         assertThat(courseRepository.count()).isZero();
@@ -119,7 +124,8 @@ class CourseIT {
         saveCourse("Java Basics", "199.00", 20);
 
         // Act + Assert
-        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON).content(javaBasicsJson()))
+        mockMvc.perform(post("/api/courses").header("Authorization", adminBearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(javaBasicsJson()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Course with title 'Java Basics' already exists"));
         assertThat(courseRepository.count()).isEqualTo(1);
@@ -133,7 +139,8 @@ class CourseIT {
                 """;
 
         // Act + Assert
-        mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON).content(invalidJson))
+        mockMvc.perform(post("/api/courses").header("Authorization", adminBearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(invalidJson))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.capacity").exists())
                 .andExpect(jsonPath("$.errors.teacherId").exists());
@@ -267,7 +274,8 @@ class CourseIT {
                 """.formatted(bogdan.getId());
 
         // Act
-        mockMvc.perform(put("/api/courses/" + course.getId()).contentType(MediaType.APPLICATION_JSON).content(updateJson))
+        mockMvc.perform(put("/api/courses/" + course.getId()).header("Authorization", adminBearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(updateJson))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Java Advanced"))
                 .andExpect(jsonPath("$.teacher.id").value(bogdan.getId()));
@@ -288,12 +296,14 @@ class CourseIT {
         saveCourse("Spring Boot", "299.00", 10);
 
         // Act + Assert
-        mockMvc.perform(put("/api/courses/" + first.getId()).contentType(MediaType.APPLICATION_JSON).content(javaBasicsJson()))
+        mockMvc.perform(put("/api/courses/" + first.getId()).header("Authorization", adminBearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(javaBasicsJson()))
                 .andExpect(status().isOk());
         String takenJson = """
                 {"title": "Spring Boot", "price": 199.00, "capacity": 20, "teacherId": %d}
                 """.formatted(ana.getId());
-        mockMvc.perform(put("/api/courses/" + first.getId()).contentType(MediaType.APPLICATION_JSON).content(takenJson))
+        mockMvc.perform(put("/api/courses/" + first.getId()).header("Authorization", adminBearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(takenJson))
                 .andExpect(status().isConflict());
         assertThat(courseRepository.findById(first.getId()).orElseThrow().getTitle()).isEqualTo("Java Basics");
     }
@@ -301,7 +311,8 @@ class CourseIT {
     @Test
     void updateReturns404ForUnknownId() throws Exception {
         // Act + Assert
-        mockMvc.perform(put("/api/courses/999999").contentType(MediaType.APPLICATION_JSON).content(javaBasicsJson()))
+        mockMvc.perform(put("/api/courses/999999").header("Authorization", adminBearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(javaBasicsJson()))
                 .andExpect(status().isNotFound());
     }
 
@@ -311,9 +322,9 @@ class CourseIT {
         Course course = saveCourse("Java Basics", "199.00", 20);
 
         // Act + Assert
-        mockMvc.perform(delete("/api/courses/" + course.getId()))
+        mockMvc.perform(delete("/api/courses/" + course.getId()).header("Authorization", adminBearer))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(delete("/api/courses/" + course.getId()))
+        mockMvc.perform(delete("/api/courses/" + course.getId()).header("Authorization", adminBearer))
                 .andExpect(status().isNotFound());
         assertThat(courseRepository.count()).isZero();
     }
